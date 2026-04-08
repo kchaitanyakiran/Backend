@@ -12,8 +12,6 @@ import com.agrilink.backend.repository.UserAccountRepository;
 import com.agrilink.backend.security.CustomUserDetailsService;
 import com.agrilink.backend.security.JwtService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -23,7 +21,6 @@ public class AuthService {
 
     private final UserAccountRepository userAccountRepository;
     private final PasswordEncoder passwordEncoder;
-    private final AuthenticationManager authenticationManager;
     private final CustomUserDetailsService customUserDetailsService;
     private final JwtService jwtService;
 
@@ -51,12 +48,12 @@ public class AuthService {
     }
 
     public AuthResponse login(LoginRequest request) {
-        authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.email(), request.password())
-        );
-
         UserAccount user = userAccountRepository.findByEmailIgnoreCase(request.email())
                 .orElseThrow(() -> new ApiException("Invalid email or password."));
+
+        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            throw new ApiException("Invalid email or password.");
+        }
 
         if (request.role() != null && user.getRole() != request.role()) {
             throw new ApiException("This account does not belong to the selected portal.");
